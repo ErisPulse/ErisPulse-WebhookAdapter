@@ -140,6 +140,8 @@ class WebhookAdapter(BaseAdapter):
     - 出站：模块 Send 时，POST 消息到账户的 outgoing_url
     """
 
+    min_sdk_version = "2.7.1"
+
     _platform = "webhook"
     AccountConfigClass = WebhookAccountConfig
 
