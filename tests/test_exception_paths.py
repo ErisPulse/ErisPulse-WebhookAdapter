@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 
@@ -80,8 +80,8 @@ async def test_inbound_bad_json_returns_400(caplog):
     handler = a._make_webhook_handler("default")
 
     class _BadRequest:
-        headers = {"X-Webhook-Secret": "s3cret"}
-        query_params = {}
+        headers: ClassVar[dict] = {"X-Webhook-Secret": "s3cret"}
+        query_params: ClassVar[dict] = {}
 
         async def json(self):
             raise ValueError("stub broken body")
