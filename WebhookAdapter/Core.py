@@ -12,7 +12,7 @@ from ErisPulse.Core.Bases.config_schema import dict_to_dataclass
 from ErisPulse.Core.Event import register_event_mixin, unregister_platform_event_methods
 from ErisPulse.Core.i18n import i18n
 
-__version__ = "4.3.3"
+__version__ = "4.3.4"
 
 # 软依赖的框架最低版本（运行时检测，仅提示不强制）
 MIN_FRAMEWORK_VERSION = (2, 7, 1)
@@ -208,7 +208,9 @@ class WebhookAdapter(BaseAdapter):
             from importlib.metadata import version as _pkg_version
 
             raw = _pkg_version("ErisPulse")
-        except Exception:
+        except Exception as e:
+            # 框架版本不可读时跳过检测，不阻断加载
+            self._get_logger().debug(f"框架版本检测跳过(版本不可读): {e}")
             return
         try:
             if self._parse_version(raw) < MIN_FRAMEWORK_VERSION:
@@ -217,8 +219,9 @@ class WebhookAdapter(BaseAdapter):
                     f"{'.'.join(map(str, MIN_FRAMEWORK_VERSION))}，"
                     "部分功能可能不可用，建议升级框架"
                 )
-        except Exception:
-            pass
+        except Exception as e:
+            # 版本号解析失败跳过比较，不阻断加载
+            self._get_logger().debug(f"框架版本检测跳过(解析失败): {raw!r}: {e}")
 
     # ==================== Api DSL（最小集） ====================
 
@@ -270,8 +273,9 @@ class WebhookAdapter(BaseAdapter):
                 "webhook.group.basic": "Basic",
                 "webhook.group.connection": "Connection",
             }, domain="webhook")
-        except Exception:
-            pass
+        except Exception as e:
+            # 配置 schema i18n 注册失败时字段描述回落默认文本（软降级）
+            self._get_logger().debug(f"配置字段 i18n 注册失败(回落默认文本): {e}")
 
         zh_CN = {
             "webhook.old_config_detected": "检测到旧格式配置，建议迁移到多账户格式",
@@ -340,8 +344,9 @@ class WebhookAdapter(BaseAdapter):
         try:
             i18n.register("zh-CN", zh_CN, domain="webhook")
             i18n.register("en", en, domain="webhook")
-        except Exception:
-            pass
+        except Exception as e:
+            # 日志文案 i18n 注册失败时各处回落 default 文本（软降级）
+            self._get_logger().debug(f"日志文案 i18n 注册失败(回落默认文本): {e}")
 
     def _get_config_key(self) -> str:
         return "WebhookAdapter"
@@ -527,7 +532,11 @@ class WebhookAdapter(BaseAdapter):
                 )
                 try:
                     raw = await resp.json()
-                except Exception:
+                except Exception as e:
+                    # 出站响应非 JSON 时按空对象处理（软降级），不打印响应体
+                    self.logger.debug(
+                        f"账户 {account_name} 出站响应非 JSON(按空对象处理): {e}"
+                    )
                     raw = {}
 
                 message_id = ""
@@ -614,6 +623,7 @@ class WebhookAdapter(BaseAdapter):
         )
 
     async def shutdown(self):
+        """关闭适配器：注销入站路由、下线各账户（清理失败 debug 留痕不阻塞）"""
         self._running = False
 
         for path in self._registered_routes:
@@ -626,12 +636,14 @@ class WebhookAdapter(BaseAdapter):
         for account_name, account in self.enabled_accounts.items():
             try:
                 await self.emit_meta("disconnect", account.bot_id)
-            except Exception:
-                pass
+            except Exception as e:
+                # 关闭期 disconnect meta 事件发送失败不阻塞清理
+                self.logger.debug(f"账户 {account_name} 关闭时发送 disconnect meta 失败(忽略): {e}")
 
         try:
             unregister_platform_event_methods("webhook")
-        except Exception:
-            pass
+        except Exception as e:
+            # 平台事件方法注销属 best-effort 清理，失败不阻塞关闭
+            self.logger.debug(f"平台事件方法注销失败(忽略): {e}")
 
         self.logger.info(i18n.t("webhook.adapter_shutdown", default="Webhook适配器已关闭"))
