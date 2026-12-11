@@ -2,7 +2,7 @@ import asyncio
 import base64
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List
+from typing import Dict, List
 
 from ErisPulse.Core import client, router
 from ErisPulse.Core.Bases.adapter import BaseAdapter
@@ -17,7 +17,7 @@ __version__ = "4.3.4"
 # 软依赖的框架最低版本（运行时检测，仅提示不强制）
 MIN_FRAMEWORK_VERSION = (2, 7, 1)
 
-from .Converter import WebhookConverter
+from .Converter import WebhookConverter  # noqa: E402
 
 
 def _forward_node_text(node: Dict) -> str:
