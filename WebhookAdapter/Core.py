@@ -12,7 +12,7 @@ from ErisPulse.Core.Bases.config_schema import dict_to_dataclass
 from ErisPulse.Core.Event import register_event_mixin, unregister_platform_event_methods
 from ErisPulse.Core.i18n import i18n
 
-__version__ = "4.3.2"
+__version__ = "4.3.3"
 
 # 软依赖的框架最低版本（运行时检测，仅提示不强制）
 MIN_FRAMEWORK_VERSION = (2, 7, 1)
@@ -88,8 +88,8 @@ class WebhookAccountConfig(BotAccountConfig):
     secret: str = field(
         default="",
         metadata={
-            "description": {"i18n": "webhook.secret", "default": "鉴权密钥（留空则禁用验证）"},
-            "required": False,
+            "description": {"i18n": "webhook.secret", "default": "鉴权密钥（必填，留空将拒绝启动）"},
+            "required": True,
             "secret": True,
             "ui": {"widget": "password", "group": "basic", "order": 4},
         },
@@ -265,7 +265,7 @@ class WebhookAdapter(BaseAdapter):
                 "webhook.bot_id": "Bot identity ID represented by this bridge",
                 "webhook.callback_path": "Inbound callback path (supports {account} placeholder)",
                 "webhook.outgoing_url": "Outbound target URL (when a module sends a message, it is POSTed to this address)",
-                "webhook.secret": "Auth secret (leave empty to disable verification)",
+                "webhook.secret": "Auth secret (required; empty value refuses startup)",
                 "webhook.detail_type": "Default session type (used when detail_type is not specified in the body)",
                 "webhook.group.basic": "Basic",
                 "webhook.group.connection": "Connection",
@@ -283,6 +283,7 @@ class WebhookAdapter(BaseAdapter):
             "webhook.unknown_account": "未知账户",
             "webhook.auth_failed": "账户 {name} webhook 鉴权失败",
             "webhook.auth_failed_msg": "鉴权失败",
+            "webhook.empty_secret": "账户 {name} 未配置鉴权密钥（WebhookAdapter.accounts.{name}.secret），拒绝启动；请设置非空 secret",
             "webhook.invalid_json": "账户 {name} 收到无效JSON: {error}",
             "webhook.invalid_json_msg": "无效的JSON body",
             "webhook.body_not_object": "body 必须是 JSON 对象",
@@ -314,6 +315,7 @@ class WebhookAdapter(BaseAdapter):
             "webhook.unknown_account": "Unknown account",
             "webhook.auth_failed": "Account {name} webhook auth failed",
             "webhook.auth_failed_msg": "Authentication failed",
+            "webhook.empty_secret": "Account {name} has no auth secret (WebhookAdapter.accounts.{name}.secret); refusing to start. Set a non-empty secret",
             "webhook.invalid_json": "Account {name} received invalid JSON: {error}",
             "webhook.invalid_json_msg": "Invalid JSON body",
             "webhook.body_not_object": "body must be a JSON object",
@@ -430,16 +432,15 @@ class WebhookAdapter(BaseAdapter):
             if not account:
                 return self._json_error(i18n.t("webhook.unknown_account", default="未知账户"), 404)
 
-            # 鉴权
-            if account.secret:
-                provided = (
-                    request.headers.get("X-Webhook-Secret")
-                    or request.query_params.get("secret")
-                    or ""
-                )
-                if provided != account.secret:
-                    self.logger.warning(i18n.t("webhook.auth_failed", name=account_name, default="账户 {name} webhook 鉴权失败"))
-                    return self._json_error(i18n.t("webhook.auth_failed_msg", default="鉴权失败"), 401)
+            # 鉴权：secret 必填（空密钥在 start() 拒绝启动，运行期空密钥同样拒绝）
+            provided = (
+                request.headers.get("X-Webhook-Secret")
+                or request.query_params.get("secret")
+                or ""
+            )
+            if not account.secret or provided != account.secret:
+                self.logger.warning(i18n.t("webhook.auth_failed", name=account_name, default="账户 {name} webhook 鉴权失败"))
+                return self._json_error(i18n.t("webhook.auth_failed_msg", default="鉴权失败"), 401)
 
             # 解析 body
             try:
@@ -552,12 +553,27 @@ class WebhookAdapter(BaseAdapter):
         )
 
     async def start(self):
+        """启动适配器：注册各启用账户的入站路由
+
+        :raises ValueError: 任一启用账户 secret 为空（配置项
+            ``WebhookAdapter.accounts.<name>.secret``）时拒绝启动
+        """
         self._running = True
         self._registered_routes = []
 
         if not self.enabled_accounts:
             self.logger.warning(i18n.t("webhook.no_enabled_accounts", default="Webhook适配器没有已启用的账户"))
             return
+
+        for account_name, account in self.enabled_accounts.items():
+            if not account.secret:
+                raise ValueError(
+                    i18n.t(
+                        "webhook.empty_secret",
+                        name=account_name,
+                        default="账户 {name} 未配置鉴权密钥（WebhookAdapter.accounts.{name}.secret），拒绝启动；请设置非空 secret",
+                    )
+                )
 
         for account_name, account in self.enabled_accounts.items():
             path = self._resolve_callback_path(account_name, account)

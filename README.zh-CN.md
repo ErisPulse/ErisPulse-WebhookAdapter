@@ -53,7 +53,7 @@ Configuration is located in the `[WebhookAdapter]` section of `config.toml`, or 
 bot_id = "webhook_bot"
 callback_path = "/webhook/default"
 outgoing_url = "https://example.com/api/receive"   # Module messages will be POSTed here
-secret = "my-secret-key"                            # Authentication secret (empty = no verification)
+secret = "my-secret-key"                            # Authentication secret (required; empty refuses startup)
 detail_type = "private"                             # Default session type
 enabled = true
 
@@ -74,7 +74,7 @@ enabled = true
 | `bot_id` | `webhook_bot` | The bot identity ID represented by this bridge (written into the event's `self.user_id`) |
 | `callback_path` | `/webhook/{account}` | Inbound path; supports the `{account}` placeholder (auto-replaced with the account name) |
 | `outgoing_url` | `""` | Outbound target URL; empty means inbound only, no sending |
-| `secret` | `""` | Authentication secret; empty means no inbound request verification |
+| `secret` | `""` | Authentication secret (required); enabled accounts with empty secret refuse startup |
 | `detail_type` | `private` | Default session type, used when the inbound body does not specify `detail_type` |
 
 ### Inbound Protocol (External → ErisPulse)
@@ -101,12 +101,12 @@ External systems POST to `{callback_path}/{account}` with a JSON body:
 
 #### Authentication
 
-If the account has a `secret` configured, inbound requests must carry the secret (one of the following):
+Inbound requests must carry the account `secret` (one of the following):
 
 - Header: `X-Webhook-Secret: {secret}`
 - Query: `?secret={secret}`
 
-No verification is performed when `secret` is empty.
+`secret` is required: an enabled account with an empty secret refuses startup (ValueError).
 
 #### Health Check (GET)
 
@@ -255,7 +255,7 @@ epsdk install
 bot_id = "webhook_bot"
 callback_path = "/webhook/default"
 outgoing_url = "https://example.com/api/receive"   # 模块发消息会 POST 到这里
-secret = "my-secret-key"                            # 鉴权密钥（留空则不校验）
+secret = "my-secret-key"                            # 鉴权密钥（必填，留空拒绝启动）
 detail_type = "private"                             # 默认会话类型
 enabled = true
 
@@ -276,7 +276,7 @@ enabled = true
 | `bot_id` | `webhook_bot` | 该桥接代表的机器人身份 ID（写入事件的 `self.user_id`） |
 | `callback_path` | `/webhook/{account}` | 入站路径，支持 `{account}` 占位符（自动替换为账户名） |
 | `outgoing_url` | `""` | 出站目标 URL，留空则仅入站不发送 |
-| `secret` | `""` | 鉴权密钥，留空则不校验入站请求 |
+| `secret` | `""` | 鉴权密钥（必填）：留空的启用账户拒绝启动 |
 | `detail_type` | `private` | 默认会话类型，入站 body 未指定 `detail_type` 时使用 |
 
 ### 入站协议（外部 → ErisPulse）
@@ -303,12 +303,12 @@ enabled = true
 
 #### 鉴权
 
-如果账户配置了 `secret`，入站请求需携带密钥（二选一）：
+入站请求需携带账户 `secret`（二选一）：
 
 - Header：`X-Webhook-Secret: {secret}`
 - Query：`?secret={secret}`
 
-`secret` 留空时不校验。
+`secret` 为必填项：启用账户留空时适配器拒绝启动（ValueError）。
 
 #### 健康检查（GET）
 

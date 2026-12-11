@@ -4,6 +4,16 @@
 
 ---
 
+## [4.3.3] - 2026/12/11
+
+### 变更
+
+- `secret` 改为必填：启用账户留空时 `start()` 抛出 `ValueError`（指明 `WebhookAdapter.accounts.<name>.secret`），不再静默跳过鉴权；运行期空密钥的入站请求同样返回 401。
+
+### 迁移说明
+
+- 旧配置中 `secret` 留空的账户升级后将拒绝启动：请在 `config.toml` 的 `[WebhookAdapter.accounts.<name>]` 下设置非空 `secret`（首次运行自动生成的默认账户模板 `secret = ""` 也需显式填写）。
+
 ## [4.1.0] - 2026/07/08
 
 ### 变更

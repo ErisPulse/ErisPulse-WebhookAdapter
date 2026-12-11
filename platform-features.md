@@ -106,7 +106,7 @@ Webhook 适配器是一个**协议级桥接器**，不绑定任何特定平台�
 | `bot_id` | 否 | Bot 身份 ID（由此桥接表示） |
 | `callback_path` | 否 | 入站回调路径（支持 `{account}` 占位符） |
 | `outgoing_url` | 否 | 出站目标 URL（模块发送消息时 POST 到此地址） |
-| `secret` | 否 | 鉴权密钥（留空则禁用验证；配置面板中以密文存储） |
+| `secret` | 是 | 鉴权密钥（必填，留空的启用账户拒绝启动；配置面板中以密文存储） |
 
 ## 入站协议
 
@@ -126,7 +126,7 @@ Webhook 适配器是一个**协议级桥接器**，不绑定任何特定平台�
 - **路径**：`{callback_path}`
 - **方法**：`POST`
 - **Content-Type**：`application/json`
-- **鉴权**（配置 secret 时）：Header `X-Webhook-Secret` 或 Query `?secret=`
+- **鉴权**（secret 必填）：Header `X-Webhook-Secret` 或 Query `?secret=`
 
 #### 请求 Body
 
@@ -203,7 +203,7 @@ Webhook 适配器是一个**协议级桥接器**，不绑定任何特定平台�
 
 - **方法**：`POST`
 - **Content-Type**：`application/json`
-- **鉴权 Header**（配置 secret 时）：`X-Webhook-Secret: {secret}`
+- **鉴权 Header**（secret 必填）：`X-Webhook-Secret: {secret}`
 
 #### 请求 Body
 
