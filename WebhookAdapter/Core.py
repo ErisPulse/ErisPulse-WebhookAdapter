@@ -362,10 +362,10 @@ class WebhookAdapter(BaseAdapter):
             if old_config and (
                 "callback_path" in old_config or "outgoing_url" in old_config
             ):
-                self.logger.warning(
+                self._get_logger().warning(
                     i18n.t("webhook.old_config_detected", default="检测到旧格式配置，建议迁移到多账户格式")
                 )
-                self.logger.warning(
+                self._get_logger().warning(
                     i18n.t("webhook.migration_hint", default="迁移方法：将现有配置移动到 WebhookAdapter.accounts.default 下")
                 )
                 data = {
@@ -380,11 +380,11 @@ class WebhookAdapter(BaseAdapter):
                         "enabled": True,
                     }
                 }
-                self.logger.warning(
+                self._get_logger().warning(
                     i18n.t("webhook.temp_load_old_config", default="已临时加载旧配置为默认账户，请尽快迁移到多账户格式")
                 )
             else:
-                self.logger.info(
+                self._get_logger().info(
                     i18n.t("webhook.no_config_create_default", default="未找到配置文件，创建默认桥接账户配置")
                 )
                 data = {
@@ -400,7 +400,7 @@ class WebhookAdapter(BaseAdapter):
                 try:
                     config_mgr.setConfig(key, data)
                 except Exception as e:
-                    self.logger.error(i18n.t("webhook.save_default_failed", error=e, default="保存默认桥接账户配置失败: {error}"))
+                    self._get_logger().error(i18n.t("webhook.save_default_failed", error=e, default="保存默认桥接账户配置失败: {error}"))
 
         accounts = {}
         for name, account_data in data.items():
@@ -411,7 +411,7 @@ class WebhookAdapter(BaseAdapter):
             instance.name = name
             accounts[name] = instance
 
-        self.logger.info(i18n.t("webhook.accounts_loaded", count=len(accounts), default="Webhook适配器初始化完成，共加载 {count} 个桥接账户"))
+        self._get_logger().info(i18n.t("webhook.accounts_loaded", count=len(accounts), default="Webhook适配器初始化完成，共加载 {count} 个桥接账户"))
         return accounts
 
     def _get_converter(self, account_name: str) -> WebhookConverter:
