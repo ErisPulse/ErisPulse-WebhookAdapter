@@ -1,3 +1,5 @@
+[English](platform-features.en.md) | [简体中文](platform-features.md) | [繁體中文](platform-features.zh-TW.md) | [日本語](platform-features.ja.md) | [Русский](platform-features.ru.md)
+
 # Webhook 通用桥接适配器平台特性文档
 
 WebhookAdapter 是一个协议级双向桥接适配器，不绑定任何特定平台：入站将外部系统 POST 的 JSON 转为 OneBot12 事件，出站将模块 Send 转为 POST 到外部系统。
